@@ -13,6 +13,8 @@ import { slackPostTools } from "@dispatch/mcp/slack";
 import { selectWikiCluster } from "@dispatch/mcp/wiki";
 import { buildNeoInstructions, defineNeoAgent, neoSlackManifest } from "../dist/neo.js";
 import { defineWikiEditorAgent } from "../dist/wiki-editor.js";
+import { defineVideoCreatorAgent, defineVideoReviewerAgent } from "../dist/video-creator.js";
+import { BUNDLED_ROLE_SKILLS, getRoleSkillPath, readRoleSkill } from "../dist/skills.js";
 
 test("defineNeoAgent produces valid Dispatch agent definition with CodeQL, Dependabot, and Inspector instructions", () => {
   const def = defineNeoAgent({
@@ -136,4 +138,34 @@ test("@dispatch/mcp/slack slackPostTools enforces channel allowlist and @dispatc
   ]);
   assert.equal(cluster.seed, "big");
   assert.deepEqual(cluster.cluster.map(a => a.id), ["big", "neighbor"]);
+});
+
+test("defineVideoCreatorAgent and defineVideoReviewerAgent build paired production and review definitions", () => {
+  const creator = defineVideoCreatorAgent({
+    ownerName: "Gauge",
+    orgLabel: "TurnTech",
+    skills: ["company/tts-explainer-video"],
+    narrationGuidance: "Use mcp__videoNarration__synthesize_narration with Juniper.",
+  });
+  assert.equal(creator.coding, true);
+  assert.deepEqual(creator.skills, ["company/tts-explainer-video"]);
+  assert.match(creator.baseInstructions ?? "", /Never self-approve/);
+  assert.match(creator.baseInstructions ?? "", /synthesize_narration/);
+
+  const reviewer = defineVideoReviewerAgent({
+    ownerName: "Gauge",
+    orgLabel: "TurnTech",
+  });
+  assert.equal(reviewer.coding, true);
+  assert.match(reviewer.baseInstructions ?? "", /SHA-256 hash/);
+  assert.match(reviewer.baseInstructions ?? "", /never mutate production source/);
+});
+
+test("bundled role skills resolve and load cleanly", () => {
+  assert.deepEqual([...BUNDLED_ROLE_SKILLS], ["edit-wiki", "narrated-demo", "aws-architecture-diagram"]);
+  for (const name of BUNDLED_ROLE_SKILLS) {
+    assert.ok(getRoleSkillPath(name).endsWith(`/skills/${name}/SKILL.md`));
+    const content = readRoleSkill(name);
+    assert.match(content, new RegExp(`^---[\\s\\S]*name:\\s*${name}`));
+  }
 });
