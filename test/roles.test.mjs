@@ -41,6 +41,9 @@ test("defineNeoAgent produces valid Dispatch agent definition with CodeQL, Depen
   assert.match(def.baseInstructions ?? "", /merge_dependabot_pr/);
   assert.match(def.baseInstructions ?? "", /860431266382/);
   assert.match(def.baseInstructions ?? "", /do \*\*not\*\* call `mcp__slackPost__post_security_digest`/);
+  assert.match(def.baseInstructions ?? "", /Pre-push CI parity check/);
+  assert.match(def.baseInstructions ?? "", /golang\.org\/x\/net/);
+  assert.match(def.baseInstructions ?? "", /patch prepared, no PR/);
 });
 
 test("buildNeoInstructions supports mode=none for clients without AWS Inspector", () => {

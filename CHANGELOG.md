@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] - 2026-12-19
+
+- Tighten Neo's prompt in `@dispatch/roles/neo`:
+  - Require pre-push CI parity checks (formatter, linter, typecheck, build, and tests) before opening remediation PRs.
+  - Enforce the per-run remediation PR cap before cloning/editing so Neo does not leave unsubmitted local patches ("patch prepared, no PR").
+  - Require backticks around Go module paths, filenames, and domain-like names so Slack never auto-linkifies tokens like `golang.org/x/net`, and keep punctuation outside `<url|label>` links.
+
 ## [0.2.0] - 2026-12-18
 
 - Add `@dispatch/roles/video-creator` (`defineVideoCreatorAgent`, `defineVideoReviewerAgent`, `buildVideoCreatorInstructions`, `buildVideoReviewerInstructions`) for reusable narrated walkthrough and explainer video pipelines with independent review handoffs.

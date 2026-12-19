@@ -1,6 +1,6 @@
 {
   "name": "@dispatch/roles",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Reusable Dispatch agent roles (Neo security engineer, Wiki Editor, Video Creator/Reviewer), bundled role skills, and shared coordinator/worker base Dockerfiles.",
   "license": "MIT",
   "type": "module",
