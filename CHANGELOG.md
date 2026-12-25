@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires a Dispatch release with workflows and approvals.
+
 ## [0.2.1] - 2026-12-19
 
 - Tighten Neo's prompt in `@dispatch/roles/neo`:
