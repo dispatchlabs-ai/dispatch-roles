@@ -44,6 +44,20 @@ as where checkouts live. Then let an agent people already talk to start the work
 export default defineAgent({ workflows: ["coding", "debugging"] });
 ```
 
+To use an inference gateway, point `host.json` at it and choose a model in each
+`agent.md`. Give the code reviewer a different company's model from the coder:
+
+```json
+{
+  "updateDefinitions": "when-idle",
+  "gateway": {
+    "origin": "https://gateway.example.com",
+    "credentialFile": "~/.config/dispatch/coding-team/gateway.json",
+    "aliases": { "openai": "provider:openai-codex" }
+  }
+}
+```
+
 `managed` lists the code whose tests the test lead may change. It leaves tests
 everywhere else alone.
 
