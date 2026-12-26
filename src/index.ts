@@ -32,3 +32,19 @@ export {
   roleSkillsDir,
   type BundledRoleSkillName,
 } from "./skills.js";
+
+export {
+  defineBugReproducerAgent,
+  defineCodeReviewerAgent,
+  defineCoderAgent,
+  defineDeployerAgent,
+  defineDesktopBuilderAgent,
+  defineMergerAgent,
+  definePrMakerAgent,
+  defineTestLeadAgent,
+  type CodingRoleOptions,
+  type DeployTarget,
+  type DeployerOptions,
+  type MergerOptions,
+  type TestLeadOptions,
+} from "./coding-team.js";

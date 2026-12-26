@@ -1,0 +1,6 @@
+description: Reproduce a bug on a desktop, fix it through the coding workflow and deploy the fix.
+steps:
+  - desktop: { agent: desktop-builder }
+  - reproduce: { agent: bug-reproducer }
+  - workflow: coding
+  - deploy: { agent: deployer }
