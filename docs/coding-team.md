@@ -18,7 +18,7 @@ deploys the fix. The reviewer repeats the reproduction on the desktop.
 
 ## Set it up
 
-Workflows need a Dispatch release that supports them. Copy both files into your
+Workflows need Dispatch 0.85.0 or newer. Copy both files into your
 application's `workflows/`. Create one folder in `agents/` for each agent they name:
 `test-lead`, `coder`, `code-reviewer`, `pr-maker`, `merger`, `desktop-builder`,
 `bug-reproducer` and `deployer`. Each needs an `agent.md` with a model, and an

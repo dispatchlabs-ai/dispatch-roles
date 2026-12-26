@@ -2,7 +2,10 @@
 
 ## [Unreleased]
 
-- Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires a Dispatch release with workflows.
+## [0.3.0] - 2026-12-26
+
+- Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires Dispatch 0.85.0 or newer. Requirements for the other roles are unchanged.
+- Build and test against Dispatch 0.85.0 and Pi Durable 1.11.0.
 
 ## [0.2.1] - 2026-12-19
 
