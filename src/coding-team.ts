@@ -1,4 +1,4 @@
-import { defineAgent, type AgentDefinition, type ApprovalCall, type ApprovalRule } from "@dispatch/runner";
+import { defineAgent, type AgentDefinition } from "@dispatch/runner";
 import { defineTool, type Extension, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { Type } from "typebox";
@@ -126,24 +126,6 @@ If you cannot make the video here, open the pull request without it and say why 
 Do not merge. Your summary gives the pull request's link and number, and says whether it has a video. The version is the full SHA at its head.`);
 }
 
-/** One of these per repository or target. There is no default, and "none" still needs a passed review. */
-export type ShipApproval = "none" | { from: string[] };
-
-function shipRule(rules: Record<string, ShipApproval>, name: string, sha: unknown, call: ApprovalCall, ask: string): ApprovalRule {
-  const rule = Object.hasOwn(rules, name) ? rules[name] : undefined;
-  if (!rule) throw new Error(`${name} is not configured. Ask a person to add it.`);
-  if (rule !== "none") return { from: rule.from, ask: `${ask}${call.passed(sha, "review") ? "" : "\n\nWarning: the reviewer has not passed this exact commit."}` };
-  if (!call.passed(sha, "review")) throw new Error("The review step has not passed this exact commit, so it cannot ship without a person.");
-  return "none";
-}
-
-function requireRules(rules: unknown, what: string) {
-  if (!rules || typeof rules !== "object" || !Object.keys(rules).length) throw new Error(`Configure at least one ${what}.`);
-  for (const [name, rule] of Object.entries(rules as Record<string, ShipApproval | undefined>)) {
-    if (rule !== "none" && !(Array.isArray(rule?.from) && rule.from.length)) throw new Error(`${name} needs an approval: "none" or { from: [people] }.`);
-  }
-}
-
 async function execute(api: ToolExecutionApi, context: Context, command: string[], env: Record<string, string> = {}) {
   if (!api.env) throw new Error("This tool needs an execution environment with a working directory.");
   const output: string[] = [];
@@ -157,14 +139,20 @@ const repository = Type.String({ pattern: "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", d
 const reply = (text: string) => ({ output: [{ type: "text" as const, text }] });
 
 export interface MergerOptions extends CodingRoleOptions {
-  /** Who approves a merge, by owner/repository. A repository that is not listed cannot be merged. */
-  repositories: Record<string, ShipApproval>;
+  /** Allowed owner/repository names. A repository that is not listed cannot be merged. */
+  repositories: string[];
   method?: "squash" | "merge" | "rebase";
 }
 
-/** Has no shell, so its approval rules cover everything it can do. Uses the host's signed-in GitHub CLI. */
+const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** Has no shell. Uses the host's signed-in GitHub CLI to merge listed repositories at the exact reviewed commit. */
 export function defineMergerAgent(options: MergerOptions) {
-  requireRules(options.repositories, "repository");
+  if (!Array.isArray(options.repositories) || !options.repositories.length
+    || options.repositories.some(name => typeof name !== "string" || !repositoryPattern.test(name))) {
+    throw new Error("Configure at least one owner/repository.");
+  }
+  const allowed = new Set(options.repositories);
   const view = (repo: string, number: number) => ["gh", "pr", "view", String(number), "--repo", repo, "--json",
     "number,title,url,state,isDraft,headRefOid,baseRefName,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup,mergeCommit"];
   const tools: Extension = { name: "dispatch-roles.merge", tools: [
@@ -184,6 +172,7 @@ export function defineMergerAgent(options: MergerOptions) {
       description: "Merge a pull request at the reviewed commit. GitHub refuses if its head has moved.",
       parameters: Type.Object({ repository, pullNumber: Type.Integer({ minimum: 1 }), sha }),
       async execute(args, api, context) {
+        if (!allowed.has(args.repository)) throw new Error(`${args.repository} is not configured.`);
         const merged = await execute(api, context, ["gh", "pr", "merge", String(args.pullNumber), "--repo", args.repository,
           `--${options.method ?? "squash"}`, "--match-head-commit", args.sha]);
         const state = await execute(api, context, view(args.repository, args.pullNumber));
@@ -195,15 +184,15 @@ export function defineMergerAgent(options: MergerOptions) {
   return role(options, `
 You merge one reviewed pull request.
 
+Repositories: ${options.repositories.join(", ")}.
+
 - Read the pull request. Its head must be the exact commit the review passed. Wait for running checks by reading it again.
 - Use changes when it conflicts with its base branch or a check fails because of this change. Say exactly what to fix.
-- Otherwise merge it with the reviewed commit. Dispatch asks a person first where that is required. If they hold it, finish as blocked and pass on why.
+- Otherwise merge it with the reviewed commit.
 - Read it again and confirm GitHub reports it as merged. A merge queue can leave it open for a while.
 
 Your summary gives the pull request's link, the merge commit and the checks' result. The version is the reviewed commit, not the merge commit.`, {
     extensions: [tools],
-    approvals: { merge_pull_request: ({ repository, pullNumber, sha }, call) => shipRule(options.repositories, repository, sha, call,
-      `Merge ${repository}#${pullNumber}?\nhttps://github.com/${repository}/pull/${pullNumber}\nCommit ${sha}`) },
   });
 }
 
@@ -244,7 +233,6 @@ export interface DeployTarget {
   verify: string[];
   /** Runs when the deploy or its check fails. */
   rollback?: string[];
-  approval: ShipApproval;
   /** What people call this target, and what deploying it affects. */
   description?: string;
 }
@@ -253,11 +241,10 @@ export interface DeployerOptions extends CodingRoleOptions {
   targets: Record<string, DeployTarget>;
 }
 
-/** Has no shell. Each target's command, check and approval belong to the application, not the model. */
+/** Has no shell. Each target's command and check belong to the application, not the model. */
 export function defineDeployerAgent(options: DeployerOptions) {
   const { targets } = options;
-  const rules = Object.fromEntries(Object.entries(targets ?? {}).map(([name, target]) => [name, target.approval]));
-  requireRules(rules, "deploy target");
+  if (!targets || typeof targets !== "object" || !Object.keys(targets).length) throw new Error("Configure at least one deploy target.");
   for (const [name, target] of Object.entries(targets)) for (const step of ["run", "verify"] as const) {
     if (!Array.isArray(target[step]) || !target[step].length) throw new Error(`${name} needs a ${step} command.`);
   }
@@ -294,11 +281,10 @@ Targets:
 ${Object.entries(targets).map(([name, target]) => `- ${name}${target.description ? `: ${target.description}` : ""}`).join("\n")}
 
 - Confirm from the earlier results that the change is merged. Choose the target that serves this repository and the people who reported the problem. If the request does not settle it, finish as blocked and ask.
-- Deploy once with the reviewed commit. Dispatch asks a person first where that is required. If they hold it, finish as blocked.
+- Deploy once with the reviewed commit.
 - If the deploy or its check fails, or a restart leaves the outcome unknown, do not try again. Finish as blocked with the exact output.
 
 Your summary says what is live, where, and how that was checked.`, {
     extensions: [tools],
-    approvals: { deploy: ({ target, sha }, call) => shipRule(rules, target, sha, call, `Deploy to ${target}?\nCommit ${sha}`) },
   });
 }

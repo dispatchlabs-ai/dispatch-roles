@@ -46,6 +46,5 @@ export {
   type DeployTarget,
   type DeployerOptions,
   type MergerOptions,
-  type ShipApproval,
   type TestLeadOptions,
 } from "./coding-team.js";

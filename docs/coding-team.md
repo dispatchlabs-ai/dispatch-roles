@@ -61,18 +61,14 @@ To use an inference gateway, point `host.json` at it and choose a model in each
 `managed` lists the code whose tests the test lead may change. It leaves tests
 everywhere else alone.
 
-## Decide what ships without a person
+## Configure merging and deploying
 
-The merger and deployer have no shell. They can only use the places you list, under the
-rule you give each one. A missing rule stops the host from starting.
+The merger and deployer have no shell. They can only use the places you list.
 
 ```ts
 // agents/merger/agent.ts
 import { defineMergerAgent } from "@dispatch/roles/coding-team";
-export default defineMergerAgent({ repositories: {
-  "acme/internal-tool": "none",
-  "acme/app": { from: ["slack:U0123ABCD"] },
-} });
+export default defineMergerAgent({ repositories: ["acme/internal-tool", "acme/app"] });
 ```
 
 ```ts
@@ -84,15 +80,14 @@ export default defineDeployerAgent({ targets: {
     run: ["./scripts/deploy", "production"],
     verify: ["./scripts/smoke", "production"],
     rollback: ["./scripts/rollback", "production"],
-    approval: { from: ["slack:U0123ABCD"] },
   },
 } });
 ```
 
-`"none"` ships alone, but only the exact commit the `review` step passed. Each command
-receives that commit as `REVIEWED_SHA`. A host runs one deploy at a time for each
-target, and rolls back when `run` or `verify` fails. Separate workers do not wait for each
-other, so give `run` its own lock if two could deploy at once.
+Each deploy command receives the reviewed commit as `REVIEWED_SHA`. A host runs one
+deploy at a time for each target, and rolls back when `run` or `verify` fails.
+Separate workers do not wait for each other, so give `run` its own lock if two could
+deploy at once.
 
 ## What the host needs
 

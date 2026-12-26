@@ -9,40 +9,35 @@ import { parse } from "yaml";
 import * as team from "../dist/coding-team.js";
 
 const sha = "a".repeat(40);
-const other = "b".repeat(40);
-/** A run whose review step passed one commit. */
-const reviewed = { workflow: "coding", step: "ship", passed: (version, step) => version === sha && (step === undefined || step === "review") };
-const people = { from: ["slack:U0EXAMPLE"] };
 const tool = (agent, name) => agent.extensions.flatMap(extension => extension.tools ?? []).find(item => item.name === name);
 
-test("a merge or deploy ships alone only for a listed place and the exact reviewed commit", () => {
-  const merge = team.defineMergerAgent({ repositories: { "acme/docs": "none", "acme/app": people } }).approvals.merge_pull_request;
-  const deploy = team.defineDeployerAgent({ targets: {
-    docs: { run: ["true"], verify: ["true"], approval: "none" }, app: { run: ["true"], verify: ["true"], approval: people },
-  } }).approvals.deploy;
-  const place = { merge: name => ({ repository: `acme/${name}`, pullNumber: 7 }), deploy: name => ({ target: name }) };
-  for (const [rule, at] of [[merge, place.merge], [deploy, place.deploy]]) {
-    assert.equal(rule({ ...at("docs"), sha }, reviewed), "none");
-    for (const wrong of [other, undefined, "", sha.slice(0, 7)]) assert.throws(() => rule({ ...at("docs"), sha: wrong }, reviewed), /has not passed this exact commit/);
-    assert.throws(() => rule({ ...at("unlisted"), sha }, reviewed), /not configured/);
-    assert.throws(() => rule({ ...at("constructor"), sha }, reviewed), /not configured/);
-    assert.deepEqual(rule({ ...at("app"), sha }, reviewed).from, people.from);
-    assert.doesNotMatch(rule({ ...at("app"), sha }, reviewed).ask, /Warning/);
-    assert.match(rule({ ...at("app"), sha: other }, reviewed).ask, /Warning: the reviewer has not passed/);
-  }
+test("the merger only merges listed repositories and pins the reviewed commit", async () => {
+  const merger = team.defineMergerAgent({ repositories: ["acme/docs", "acme/app"] });
+  assert.equal("approvals" in merger, false);
+  const calls = [];
+  const api = { env: { async exec(command) {
+    calls.push(command);
+    return { ok: true, value: { exitCode: 0 } };
+  } } };
+  await assert.rejects(tool(merger, "merge_pull_request").execute({ repository: "acme/unlisted", pullNumber: 7, sha }, api, context), /not configured/);
+  await assert.rejects(tool(merger, "merge_pull_request").execute({ repository: "constructor", pullNumber: 7, sha }, api, context), /not configured/);
+  assert.equal(calls.length, 0);
+  await tool(merger, "merge_pull_request").execute({ repository: "acme/docs", pullNumber: 7, sha }, api, context);
+  assert.deepEqual(calls[0], ["gh", "pr", "merge", "7", "--repo", "acme/docs", "--squash", "--match-head-commit", sha]);
+  assert.deepEqual(calls[1].slice(0, 7), ["gh", "pr", "view", "7", "--repo", "acme/docs", "--json"]);
 });
 
-test("a missing approval or command fails when the agent loads", () => {
-  assert.throws(() => team.defineMergerAgent({ repositories: {} }), /at least one repository/);
-  assert.throws(() => team.defineMergerAgent({ repositories: { "acme/app": undefined } }), /needs an approval/);
-  assert.throws(() => team.defineDeployerAgent({ targets: { app: { run: ["true"], verify: ["true"] } } }), /needs an approval/);
-  assert.throws(() => team.defineDeployerAgent({ targets: { app: { run: ["true"], approval: "none" } } }), /needs a verify command/);
+test("missing repositories, targets or commands fail when the agent loads", () => {
+  assert.throws(() => team.defineMergerAgent({ repositories: [] }), /at least one owner\/repository/);
+  assert.throws(() => team.defineMergerAgent({ repositories: ["not-a-repo"] }), /at least one owner\/repository/);
+  assert.throws(() => team.defineDeployerAgent({ targets: {} }), /at least one deploy target/);
+  assert.throws(() => team.defineDeployerAgent({ targets: { app: { run: ["true"] } } }), /needs a verify command/);
   assert.throws(() => team.defineTestLeadAgent({ managed: [] }), /owners or repositories/);
 });
 
 test("the agents that ship have no shell or file tools", () => {
-  const agents = [team.defineMergerAgent({ repositories: { "acme/app": people } }),
-    team.defineDeployerAgent({ targets: { app: { run: ["true"], verify: ["true"], approval: people } } })];
+  const agents = [team.defineMergerAgent({ repositories: ["acme/app"] }),
+    team.defineDeployerAgent({ targets: { app: { run: ["true"], verify: ["true"] } } })];
   assert.deepEqual(agents.map(agent => agent.extensions.flatMap(extension => extension.tools ?? []).map(item => item.name)),
     [["read_pull_request", "merge_pull_request"], ["deploy"]]);
 });
@@ -54,8 +49,8 @@ test("a deploy is checked, rolled back on failure and never overlaps another to 
   await writeFile(log, "");
   const say = (word, then = "") => ["bash", "-c", `echo "${word} $REVIEWED_SHA" >> ${log}; sleep 0.1; echo "${word} end" >> ${log}; ${then}`];
   const agent = team.defineDeployerAgent({ targets: {
-    good: { run: say("run"), verify: say("verify"), approval: "none" },
-    sick: { run: say("run"), verify: say("verify", "exit 3"), rollback: say("rollback"), approval: "none" },
+    good: { run: say("run"), verify: say("verify") },
+    sick: { run: say("run"), verify: say("verify", "exit 3"), rollback: say("rollback") },
   } });
   const api = { env: new NodeExecutionEnv({ cwd: folder }) };
   const deploy = target => tool(agent, "deploy").execute({ target, sha }, api, context);

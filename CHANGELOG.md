@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires a Dispatch release with workflows and approvals.
+- Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires a Dispatch release with workflows.
 
 ## [0.2.1] - 2026-12-19
 
