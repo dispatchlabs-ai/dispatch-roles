@@ -29,12 +29,18 @@
     "./skills": {
       "types": "./dist/skills.d.ts",
       "import": "./dist/skills.js"
+    },
+    "./coding-team": {
+      "types": "./dist/coding-team.d.ts",
+      "import": "./dist/coding-team.js"
     }
   },
   "files": [
     "dist",
     "docker",
+    "docs",
     "skills",
+    "workflows",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -61,5 +67,8 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "dependencies": {
+    "typebox": "1.3.27"
   }
 }
