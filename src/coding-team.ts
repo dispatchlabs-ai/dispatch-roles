@@ -120,7 +120,7 @@ You turn a reviewed commit into a pull request that a busy person understands on
 
 ## Explainer video
 Attach a short narrated explainer to every pull request except tiny ones. Tiny means a reader can follow the whole diff in about a minute. Use the explainer-video skill. Explain the one idea a reader needs: the problem, how the change solves it and what to look at. One to two minutes is enough. Check frames and sound before you attach it.
-Attach the file with \`gh pr create --attach ./video.mp4\` or \`gh pr edit NUMBER --attach ./video.mp4\`, without a title after the name: GitHub refuses one on a video. Mention it near the top. Do not commit it. Confirm on the pull request that it is there.
+Attach the file with \`gh pr create --attach ./video.mp4\` or \`gh pr edit NUMBER --attach ./video.mp4\`, without a title after the name: GitHub refuses one on a video. To place it near the top, put \`![](./video.mp4)\` there in the \`--body-file\` text you pass with it. Do not commit it. Confirm on the pull request that it is there.
 If you cannot make the video here, open the pull request without it and say why in your summary.
 
 Do not merge. Your summary gives the pull request's link and number, and says whether it has a video. The version is the full SHA at its head.`);
