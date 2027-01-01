@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  VALID_CODE_SCANNING_DISMISSAL_REASONS,
   classifyCodeScanningError,
   classifyDependabotBump,
+  evaluateApprovedPrMerge,
   evaluateDependabotPrMerge,
   isAlertDismissalApiCall,
   isAllowedDependabotFile,
+  isDevDependenciesOnlyPackageJsonChange,
+  isValidHumanApprover,
   parseCodeScanningSeverities,
   summarizeCodeScanningAlert,
 } from "@dispatch/mcp/github";
@@ -38,7 +42,11 @@ test("defineNeoAgent produces valid Dispatch agent definition with CodeQL, Depen
   assert.equal(def.schedules?.length, 1);
   assert.equal(def.schedules?.[0].id, "dispatch-daily-security-review");
   assert.match(def.baseInstructions ?? "", /list_org_code_scanning_alerts/);
+  assert.match(def.baseInstructions ?? "", /list_open_neo_prs/);
   assert.match(def.baseInstructions ?? "", /merge_dependabot_pr/);
+  assert.match(def.baseInstructions ?? "", /merge_approved_pr/);
+  assert.match(def.baseInstructions ?? "", /dismiss_code_scanning_alert/);
+  assert.match(def.baseInstructions ?? "", /Strictly forbidden during scheduled runs/);
   assert.match(def.baseInstructions ?? "", /860431266382/);
   assert.match(def.baseInstructions ?? "", /do \*\*not\*\* call `mcp__slackPost__post_security_digest`/);
   assert.match(def.baseInstructions ?? "", /Pre-push CI parity check/);
@@ -118,6 +126,116 @@ test("@dispatch/mcp/github Dependabot policy and CodeQL helpers work end-to-end"
   }, "demo");
   assert.deepEqual(alert.cweIds, ["CWE-312"]);
   assert.equal(alert.isTestOrGenerated, false);
+
+  // Broadened auto-merge: Neo lockfile-only patch/minor PRs + devDependencies-only major bumps
+  const arrowBump = classifyDependabotBump({ title: "fix(deps): bump cron-parser 5.9.0 → 5.10.1" });
+  assert.equal(arrowBump.bump, "minor");
+
+  const agentDepAllowed = evaluateDependabotPrMerge({
+    mode: "auto-merge-patch-minor",
+    allowAgentDependencyPrs: true,
+    pr: {
+      state: "open",
+      draft: false,
+      merged: false,
+      mergeable_state: "clean",
+      title: "fix(deps): bump cron-parser 5.9.0 → 5.10.1",
+      user: { login: "dispatchworks[bot]" },
+      head: { ref: "neo/fix-cron-parser-5-10-1", sha: SHA },
+    },
+    files: [{ filename: "package-lock.json" }],
+    verification: { mergeableState: "clean", checks: { status: "passed", substantivePassed: 1, summary: "1/1 passed" } },
+    expectedHeadSha: SHA,
+  });
+  assert.equal(agentDepAllowed.allowed, true);
+  assert.equal(agentDepAllowed.isAgentDependencyPr, true);
+
+  const agentCodeBlocked = evaluateDependabotPrMerge({
+    mode: "auto-merge-patch-minor",
+    allowAgentDependencyPrs: true,
+    pr: {
+      state: "open",
+      draft: false,
+      merged: false,
+      mergeable_state: "clean",
+      title: "fix(deps): bump cron-parser 5.9.0 → 5.10.1",
+      user: { login: "dispatchworks[bot]" },
+      head: { ref: "neo/fix-cron-parser-5-10-1", sha: SHA },
+    },
+    files: [{ filename: "package-lock.json" }, { filename: "src/app.ts" }],
+    verification: { mergeableState: "clean", checks: { status: "passed", substantivePassed: 1, summary: "1/1 passed" } },
+    expectedHeadSha: SHA,
+  });
+  assert.equal(agentCodeBlocked.allowed, false);
+
+  assert.equal(
+    isDevDependenciesOnlyPackageJsonChange(
+      JSON.stringify({ dependencies: { react: "18.2.0" }, devDependencies: { eslint: "^8.0.0" } }),
+      JSON.stringify({ dependencies: { react: "18.2.0" }, devDependencies: { eslint: "^10.0.0" } }),
+    ),
+    true,
+  );
+  assert.equal(
+    isDevDependenciesOnlyPackageJsonChange(
+      JSON.stringify({ dependencies: { eslint: "^8.0.0" }, devDependencies: { prettier: "3.0.0" } }),
+      JSON.stringify({ dependencies: { eslint: "^10.0.0" }, devDependencies: { prettier: "3.0.0" } }),
+    ),
+    false,
+  );
+
+  const devMajorNeutralBlocked = evaluateDependabotPrMerge({
+    mode: "auto-merge-patch-minor",
+    allowDevMajor: true,
+    devDependenciesOnly: true,
+    pr: {
+      state: "open",
+      draft: false,
+      merged: false,
+      mergeable_state: "clean",
+      title: "Bump eslint from 8.57.0 to 10.0.0",
+      user: { login: "dependabot[bot]" },
+      head: { ref: "dependabot/npm_and_yarn/eslint-10.0.0", sha: SHA },
+    },
+    files: [{ filename: "package.json" }, { filename: "package-lock.json" }],
+    verification: { mergeableState: "clean", checks: { status: "passed", substantivePassed: 0, summary: "1/1 neutral" } },
+    expectedHeadSha: SHA,
+  });
+  assert.equal(devMajorNeutralBlocked.allowed, false);
+
+  const devMajorSubstantiveAllowed = evaluateDependabotPrMerge({
+    mode: "auto-merge-patch-minor",
+    allowDevMajor: true,
+    devDependenciesOnly: true,
+    pr: {
+      state: "open",
+      draft: false,
+      merged: false,
+      mergeable_state: "clean",
+      title: "Bump eslint from 8.57.0 to 10.0.0",
+      user: { login: "dependabot[bot]" },
+      head: { ref: "dependabot/npm_and_yarn/eslint-10.0.0", sha: SHA },
+    },
+    files: [{ filename: "package.json" }, { filename: "package-lock.json" }],
+    verification: { mergeableState: "clean", checks: { status: "passed", substantivePassed: 2, summary: "2/2 passed" } },
+    expectedHeadSha: SHA,
+  });
+  assert.equal(devMajorSubstantiveAllowed.allowed, true);
+
+  // Interactive human-approved merge & CodeQL dismissal guardrails
+  assert.equal(isValidHumanApprover("neo", "scheduled run").ok, false);
+  assert.equal(isValidHumanApprover("ben", "#security thread 1798814094.353309").ok, true);
+  assert.equal(
+    evaluateApprovedPrMerge({
+      pr: { state: "open", draft: false, merged: false, mergeable_state: "clean", head: { sha: SHA } },
+      verification: { mergeableState: "clean", checks: { status: "passed", substantivePassed: 2 } },
+      expectedHeadSha: SHA,
+      approvedBy: "ben",
+      approvalContext: "#security thread 1798814094.353309",
+    }).allowed,
+    true,
+  );
+  assert.equal(VALID_CODE_SCANNING_DISMISSAL_REASONS.has("false positive"), true);
+  assert.match(classifyCodeScanningError({ status: 403 }, { org: "org", forWrite: true })?.message ?? "", /security_events: write/);
 });
 
 test("@dispatch/mcp/slack slackPostTools enforces channel allowlist and @dispatch/mcp/wiki selects clusters", async () => {

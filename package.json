@@ -1,6 +1,6 @@
 {
   "name": "@dispatch/roles",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Reusable Dispatch agent roles (Neo security engineer, Wiki Editor, Video Creator/Reviewer), bundled role skills, and shared coordinator/worker base Dockerfiles.",
   "license": "MIT",
   "type": "module",
@@ -55,8 +55,8 @@
     "@earendil-works/pi-durable": ">=1.10.0"
   },
   "devDependencies": {
-    "@dispatch/mcp": "https://github.com/dispatchlabs-ai/dispatch/releases/download/v0.85.0/dispatch-mcp-0.85.0.tgz",
-    "@dispatch/runner": "https://github.com/dispatchlabs-ai/dispatch/releases/download/v0.85.0/dispatch-runner-0.85.0.tgz",
+    "@dispatch/mcp": "https://github.com/dispatchlabs-ai/dispatch/releases/download/v0.86.0/dispatch-mcp-0.86.0.tgz",
+    "@dispatch/runner": "https://github.com/dispatchlabs-ai/dispatch/releases/download/v0.86.0/dispatch-runner-0.86.0.tgz",
     "@earendil-works/pi-durable": "1.11.0",
     "@types/node": "24.19.1",
     "typescript": "6.0.3"

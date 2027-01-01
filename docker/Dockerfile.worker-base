@@ -6,7 +6,7 @@ FROM node:24-slim
 ARG TARGETARCH
 ARG GH_VER=2.108.0
 ARG TF_VER=1.17.3
-ARG TOFU_VER=1.13.12
+ARG TOFU_VER=1.13.14
 
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     build-essential \
@@ -23,6 +23,7 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     ripgrep \
     unzip \
     && rm -rf /var/lib/apt/lists/* \
+    && npm install -g npm@latest --no-audit --no-fund \
     && pip3 install --no-cache-dir --break-system-packages uv
 
 RUN set -eu; \

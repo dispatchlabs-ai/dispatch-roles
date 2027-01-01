@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
+- Broaden Neo automation in `@dispatch/roles/neo`:
+  - Maintain open `neo/*` PRs across runs (rebase behind/dirty branches, fix failing CI/CodeQL/format checks, cap retries at 3 before escalating).
+  - Support policy-gated auto-merge of Neo's own lockfile/manifest-only patch/minor security PRs and `devDependencies`-only Dependabot major bumps when substantive CI passes.
+  - Add interactive-only human-approved execution guidance (`merge_approved_pr` and `dismiss_code_scanning_alert` strictly forbidden during scheduled runs).
+  - Document `scoped_git_token` optional `packages: read` and `additionalRepos` handling for private GitHub Packages installs.
+- Bump `TOFU_VER` to `1.13.14` in `docker/Dockerfile.worker-base` and build/test against Dispatch `0.86.0`.
+
 ## [0.3.0] - 2026-12-26
 
 - Add `@dispatch/roles/coding-team` and the [coding and debugging workflows](docs/coding-team.md). Requires Dispatch 0.85.0 or newer. Requirements for the other roles are unchanged.

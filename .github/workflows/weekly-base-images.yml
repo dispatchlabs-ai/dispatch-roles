@@ -1,0 +1,61 @@
+name: Weekly Base Images
+
+on:
+  schedule:
+    # Sundays at 06:00 UTC (00:00 America/Chicago) — runs 1h before agent image rebuilds
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::032296416052:role/surton-dispatch-weekly-image-rebuild
+          aws-region: us-east-1
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Compute immutable tag
+        id: meta
+        run: |
+          TAG="weekly-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push dispatch-coordinator-base (ARM64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.coordinator-base
+          platforms: linux/arm64
+          push: true
+          no-cache: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.login-ecr.outputs.registry }}/dispatch-coordinator-base:${{ steps.meta.outputs.tag }}
+
+      - name: Build and push dispatch-worker-base (ARM64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.worker-base
+          platforms: linux/arm64
+          push: true
+          no-cache: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.login-ecr.outputs.registry }}/dispatch-worker-base:${{ steps.meta.outputs.tag }}
