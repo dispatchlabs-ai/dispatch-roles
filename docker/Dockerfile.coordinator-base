@@ -4,7 +4,7 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     ca-certificates \
     curl \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g npm@latest --no-audit --no-fund \
+    && npm install -g npm@11 --no-audit --no-fund \
     && curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /etc/ssl/certs/aws-rds-global-bundle.pem \
     && mkdir -p /app \
     && chown node:node /app

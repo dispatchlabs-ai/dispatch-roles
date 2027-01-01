@@ -23,7 +23,7 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     ripgrep \
     unzip \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g npm@latest --no-audit --no-fund \
+    && npm install -g npm@11 --no-audit --no-fund \
     && pip3 install --no-cache-dir --break-system-packages uv
 
 RUN set -eu; \
